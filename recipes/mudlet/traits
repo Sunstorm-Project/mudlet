@@ -1,0 +1,13 @@
+# Package traits — mudlet
+# Qt6 GUI MUD client with embedded Lua scripting; event-loop-heavy,
+# self-managed threads, large binary.
+workload_profileable=yes
+loop_heavy=yes
+threads_self_managed=yes
+alias_clean=no
+alignment_clean=no
+strict_fp=no
+mp_candidate=no
+large_locality_sensitive=yes
+vis_beneficial=no
+expected_outputs=binary,data
