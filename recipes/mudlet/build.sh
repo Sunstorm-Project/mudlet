@@ -68,6 +68,7 @@ build_mudlet() {
     cd "${source_directory}"
     log "  Applying Solaris 7 compatibility patches..."
     patch -p1 < "${PACKAGES_DIR}/mudlet/patches/solaris-lua-paths.patch" || return 1
+    patch -p1 < "${PACKAGES_DIR}/mudlet/patches/solaris-openssl-backend.patch" || return 1
 
     # Keep the application buildable without Qt Multimedia on Solaris 7.
     cp "${PACKAGES_DIR}/mudlet/patches/TMedia.h"                 src/TMedia.h

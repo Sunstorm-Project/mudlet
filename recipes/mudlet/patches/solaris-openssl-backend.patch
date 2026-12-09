@@ -1,0 +1,22 @@
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -38,4 +38,7 @@
+ #include <QSettings>
+ #include <QSplashScreen>
++#if defined(Q_OS_SOLARIS)
++#include <QSslSocket>
++#endif
+ #include <QStringList>
+ #include <QTranslator>
+@@ -210,4 +213,11 @@
+
+     auto app = qobject_cast<QApplication*>(new QApplication(argc, argv));
++
++#if defined(Q_OS_SOLARIS)
++    // Select TLS before constructing the client sockets and certificate objects.
++    if (!QSslSocket::setActiveBackend(QStringLiteral("openssl"))) {
++        qWarning() << "Mudlet: unable to select the Solaris OpenSSL TLS backend";
++    }
++#endif
+
+     QAccessible::installFactory(TAccessibleConsole::consoleFactory);
