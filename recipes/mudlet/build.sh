@@ -20,6 +20,16 @@ build_mudlet() {
 
     ensure_deps mudlet
 
+    # Qt's CMake targets reference plugins and platform headers outside lib/.
+    # Standalone builds restore those directories from the pinned Qt archive.
+    local qt_directory
+    for qt_directory in plugins mkspecs; do
+        local qt_staged="${STAGING}/qt6${PREFIX}/${qt_directory}"
+        if [ -d "$qt_staged" ]; then
+            cp -a "$qt_staged" "${SYSROOT}${PREFIX}/" || die "Unable to stage Qt ${qt_directory}"
+        fi
+    done
+
     # Git clone the source + submodules at the release tag.  --depth=1
     # keeps the clone fast; submodule.shallow=true makes each submodule
     # fetch only its pinned commit.  If the source dir already exists
@@ -392,7 +402,7 @@ PY_EOF
     cd "${build_directory}"
 
     log "  Configuring Mudlet with cmake..."
-    cmake \
+    WITH_3DMAPPER=NO WITH_OWN_QTKEYCHAIN=NO cmake \
         -DCMAKE_SYSTEM_NAME=SunOS \
         -DCMAKE_C_COMPILER="${CC}" \
         -DCMAKE_CXX_COMPILER="${CXX}" \
@@ -406,6 +416,7 @@ PY_EOF
         -DCMAKE_EXE_LINKER_FLAGS="${COMMON_LDFLAGS} ${COMMON_LIBS} -lssl -lcrypto" \
         -DCMAKE_SHARED_LINKER_FLAGS="${COMMON_LDFLAGS} ${COMMON_LIBS} -lssl -lcrypto" \
         -DOPENSSL_ROOT_DIR="${SYSROOT}${PREFIX}" \
+        -DQT_HOST_PATH="${WORK}/qt6-host-install" \
         -DQt6_DIR="${SYSROOT}${PREFIX}/lib/cmake/Qt6" \
         -DWITH_UPDATER=OFF \
         -DWITH_3DMAPPER=OFF \
