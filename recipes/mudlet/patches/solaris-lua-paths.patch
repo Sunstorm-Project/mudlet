@@ -12,13 +12,11 @@
      // AppInstaller on Linux would like the C search path to also be set to
      // a ./lib sub-directory of the current binary directory:
      additionalCPaths << qsl("%1/lib/?.so").arg(appPath);
-@@ -5813,6 +5816,9 @@
-
-     // 1 installed *nix case - probably not applicable to Windows
-     //     "LUA_DEFAULT_PATH/?.lua" (if defined and not empty)
+@@ -5918,4 +5918,7 @@
+     // for Linux/FreeBSD where the read-only shared Lua files go into the
+     // /usr/share part of the file-system:
 +#if defined(Q_OS_SOLARIS)
 +    mPossiblePaths << qsl("%1/../share/mudlet/lua/LuaGlobal.lua").arg(executablePath);
 +#endif
      if (!qsl(LUA_DEFAULT_PATH).isEmpty()) {
-         additionalLuaPaths << qsl(LUA_DEFAULT_PATH "/?.lua");
-     }
+         mPossiblePaths <<  QDir::toNativeSeparators(qsl(LUA_DEFAULT_PATH "/LuaGlobal.lua"));
