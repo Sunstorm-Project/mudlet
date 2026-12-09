@@ -9,6 +9,7 @@ VERSION="4.20.1"
 # main tree.
 REPO_URL="https://github.com/Mudlet/Mudlet.git"
 VERSION_TAG="Mudlet-${VERSION}"
+SOURCE_COMMIT="895cdd7f24588625a2bb5e36eb544dd3ae095402"
 
 build_mudlet() {
     banner "Building: mudlet ${VERSION}"
@@ -22,9 +23,9 @@ build_mudlet() {
     # Git clone the source + submodules at the release tag.  --depth=1
     # keeps the clone fast; submodule.shallow=true makes each submodule
     # fetch only its pinned commit.  If the source dir already exists
-    # and is at the right tag, skip the clone (iter-container path).
+    # and is at the pinned commit, skip the clone.
     if [ -d "${source_directory}/.git" ] \
-        && [ "$(cd "${source_directory}" && git describe --tags --exact-match 2>/dev/null)" = "${VERSION_TAG}" ]; then
+        && [ "$(git -C "${source_directory}" rev-parse --verify HEAD)" = "${SOURCE_COMMIT}" ]; then
         log "  Reusing cached git clone at ${source_directory}"
     else
         rm -rf "${source_directory}"
@@ -34,6 +35,16 @@ build_mudlet() {
             "${REPO_URL}" "${source_directory}" \
             > "${LOGS}/mudlet-clone.log" 2>&1 \
         || { log "  Mudlet git clone FAILED:"; tail -30 "${LOGS}/mudlet-clone.log"; return 1; }
+    fi
+
+    if [ "$(git -C "${source_directory}" rev-parse --verify HEAD)" != "${SOURCE_COMMIT}" ]; then
+        die "Mudlet source does not match ${SOURCE_COMMIT}"
+    fi
+    local submodules
+    submodules=$(git -C "${source_directory}" submodule status --recursive) \
+        || die "Unable to verify Mudlet submodule revisions"
+    if [ -z "$submodules" ] || printf '%s\n' "$submodules" | grep -Eq '^[-+U]'; then
+        die "Mudlet submodules do not match the pinned source"
     fi
 
     # --- Solaris 7 patches ---
