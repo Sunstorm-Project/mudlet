@@ -1,0 +1,24 @@
+--- a/src/TLuaInterpreter.cpp
++++ b/src/TLuaInterpreter.cpp
+@@ -5582,7 +5582,10 @@
+     additionalCPaths << qsl("%1/?.so").arg(profilePath);
+ #endif
+
+-#if defined(Q_OS_LINUX)
++#if defined(Q_OS_SOLARIS)
++    additionalCPaths << qsl("%1/../lib/mudlet/lua/?.so").arg(appPath);
++    additionalLuaPaths << qsl("%1/../share/mudlet/lua/?.lua").arg(appPath);
++#elif defined(Q_OS_LINUX)
+     // AppInstaller on Linux would like the C search path to also be set to
+     // a ./lib sub-directory of the current binary directory:
+     additionalCPaths << qsl("%1/lib/?.so").arg(appPath);
+@@ -5813,6 +5816,9 @@
+
+     // 1 installed *nix case - probably not applicable to Windows
+     //     "LUA_DEFAULT_PATH/?.lua" (if defined and not empty)
++#if defined(Q_OS_SOLARIS)
++    mPossiblePaths << qsl("%1/../share/mudlet/lua/LuaGlobal.lua").arg(executablePath);
++#endif
+     if (!qsl(LUA_DEFAULT_PATH).isEmpty()) {
+         additionalLuaPaths << qsl(LUA_DEFAULT_PATH "/?.lua");
+     }

@@ -67,6 +67,7 @@ build_mudlet() {
     # --- Solaris 7 patches ---
     cd "${source_directory}"
     log "  Applying Solaris 7 compatibility patches..."
+    patch -p1 < "${PACKAGES_DIR}/mudlet/patches/solaris-lua-paths.patch" || return 1
 
     # Keep the application buildable without Qt Multimedia on Solaris 7.
     cp "${PACKAGES_DIR}/mudlet/patches/TMedia.h"                 src/TMedia.h
@@ -427,7 +428,7 @@ PY_EOF
         -DCMAKE_INSTALL_PREFIX="${PREFIX}" \
         -DCMAKE_C_FLAGS="${COMMON_CFLAGS} ${COMMON_CPPFLAGS}" \
         -DCMAKE_CXX_FLAGS="${COMMON_CFLAGS} ${COMMON_CPPFLAGS} -std=c++20 -fpermissive -Wno-error" \
-        -DCMAKE_EXE_LINKER_FLAGS="${COMMON_LDFLAGS} ${COMMON_LIBS} -lssl -lcrypto" \
+        -DCMAKE_EXE_LINKER_FLAGS="${COMMON_LDFLAGS} ${COMMON_LIBS} -lssl -lcrypto -Wl,--export-dynamic-symbol=lua*" \
         -DCMAKE_SHARED_LINKER_FLAGS="${COMMON_LDFLAGS} ${COMMON_LIBS} -lssl -lcrypto" \
         -DOPENSSL_ROOT_DIR="${SYSROOT}${PREFIX}" \
         -DQT_HOST_PATH="${WORK}/qt6-host-install" \
@@ -455,6 +456,11 @@ PY_EOF
 
     log "  Installing Mudlet to staging..."
     logged_make "${LOGS}/mudlet-install.log" install DESTDIR="${staging_destination}" || return 1
+
+    source "${PACKAGES_DIR}/mudlet/lua-modules.sh"
+    log "  Building pinned Mudlet Lua modules..."
+    build_mudlet_lua_modules "${staging_destination}${PREFIX}" > "${LOGS}/mudlet-lua-modules.log" 2>&1 \
+        || { tail -50 "${LOGS}/mudlet-lua-modules.log"; return 1; }
 
     pkg_staging "${PKG_CODE}" "${VERSION}" "${staging_destination}" "${PACKAGES_DIR}/mudlet"
 }

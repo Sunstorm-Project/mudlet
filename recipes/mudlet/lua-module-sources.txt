@@ -1,0 +1,8 @@
+836d315b920a5cdd62e21786c6c9fad547c4faa131d5583ebca64f0b6595ee76 lpeg-1.1.0-2.src.rock https://luarocks.org/manifests/gvvaughan/lpeg-1.1.0-2.src.rock
+d41d736a309b14fed859ed4d3a49de89ef8f6565a7143570ed0cf1ccdbaebf29 lrexlib-pcre2-2.9.4-1.src.rock https://luarocks.org/manifests/rrt/lrexlib-pcre2-2.9.4-1.src.rock
+106cbef9aaac1742824bead6d2373adfe1f829a536eb0d3435d53ecf9af5b253 lua-zip-0.2-0.src.rock https://luarocks.org/manifests/brimworks/lua-zip-0.2-0.src.rock
+576270a55752894254c2cba0d49d73595d37ec4ea8a75e557fdae7aff80e19cf luafilesystem-1.8.0-1.src.rock https://luarocks.org/manifests/hisham/luafilesystem-1.8.0-1.src.rock
+70c1590a6c2cfca417755b0bc79207bdfd0b469f854bfcc4e2cc5a39b5e3e3b6 luautf8-0.2.1-1.src.rock https://luarocks.org/manifests/xavier-wang/luautf8-0.2.1-1.src.rock
+342b65a2420d97bdf38617ce2973dc001279a696928595e1442ffa8f10522430 lua-yajl-167c294046d5bbdc5bc4a791e6397439b6c825df.tar.gz https://codeload.github.com/brimworks/lua-yajl/tar.gz/167c294046d5bbdc5bc4a791e6397439b6c825df
+74dc94e1e4a0160a852bde1068bca5f1a3a1e337f555dd555780c290e8a050dd luasql-22d4a911f35cf851af9db71124e3998d96fb3fa1.tar.gz https://codeload.github.com/lunarmodules/luasql/tar.gz/22d4a911f35cf851af9db71124e3998d96fb3fa1
+3fb73364a5a30efe615046d07e6db9d09fd2b41c763c5f7d3bfb121cd5c5ac5a yajl-2.1.0.tar.gz https://codeload.github.com/lloyd/yajl/tar.gz/refs/tags/2.1.0
