@@ -1,21 +1,31 @@
 --- a/src/main.cpp
 +++ b/src/main.cpp
-@@ -38,4 +38,7 @@
+@@ -38,4 +38,9 @@
  #include <QSettings>
  #include <QSplashScreen>
 +#if defined(Q_OS_SOLARIS)
 +#include <QSslSocket>
++#include <openssl/rand.h>
++#include <openssl/ssl.h>
 +#endif
  #include <QStringList>
  #include <QTranslator>
-@@ -210,4 +213,11 @@
+@@ -158,4 +163,8 @@
+ int main(int argc, char* argv[])
+ {
++#if defined(Q_OS_SOLARIS)
++    // Initialize the linked OpenSSL runtime before Qt loads its TLS plugins.
++    const bool opensslReady = OPENSSL_init_ssl(0, nullptr) == 1 && RAND_status() == 1;
++#endif
+     initializeQRCResources();
+
+@@ -210,4 +219,10 @@
 
      auto app = qobject_cast<QApplication*>(new QApplication(argc, argv));
 +
 +#if defined(Q_OS_SOLARIS)
-+    // Select TLS before constructing the client sockets and certificate objects.
-+    if (!QSslSocket::setActiveBackend(QStringLiteral("openssl"))) {
-+        qWarning() << "Mudlet: unable to select the Solaris OpenSSL TLS backend";
++    if (!opensslReady || !QSslSocket::setActiveBackend(QStringLiteral("openssl"))) {
++        qWarning() << "Mudlet: unable to initialize the Solaris OpenSSL TLS backend";
 +    }
 +#endif
 
