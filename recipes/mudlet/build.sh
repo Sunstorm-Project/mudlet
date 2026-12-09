@@ -392,6 +392,13 @@ patch_file("src/CMakeLists.txt", [
      "find_package(OpenSSL REQUIRED COMPONENTS Crypto)\n\n"
      "target_link_libraries(\n        ${LIB_MUDLET_TARGET}\n        OpenSSL::Crypto\n        communi"),
 ], marker="        OpenSSL::Crypto\n")
+patch_file("src/CMakeLists.txt", [
+    ("find_package(OpenSSL REQUIRED COMPONENTS Crypto)\n",
+     "find_package(OpenSSL REQUIRED COMPONENTS Crypto)\n"
+     "find_package(BZip2 REQUIRED)\n"
+     "find_package(LibLZMA REQUIRED)\n"),
+    ("        ZIP::ZIP\n", "        ZIP::ZIP\n        BZip2::BZip2\n        LibLZMA::LibLZMA\n"),
+], marker="        LibLZMA::LibLZMA\n")
 PY_EOF
 
     # translation-stats.json is normally produced by a Lua script run
@@ -444,10 +451,10 @@ PY_EOF
     || { log "  Mudlet cmake FAILED:"; tail -80 "${LOGS}/mudlet-cmake.log"; return 1; }
 
     log "  Building Mudlet..."
-    logged_make "${LOGS}/mudlet-make.log" -j"${NPROC}"
+    logged_make "${LOGS}/mudlet-make.log" -j"${NPROC}" || return 1
 
     log "  Installing Mudlet to staging..."
-    logged_make "${LOGS}/mudlet-install.log" install DESTDIR="${staging_destination}"
+    logged_make "${LOGS}/mudlet-install.log" install DESTDIR="${staging_destination}" || return 1
 
     pkg_staging "${PKG_CODE}" "${VERSION}" "${staging_destination}" "${PACKAGES_DIR}/mudlet"
 }
