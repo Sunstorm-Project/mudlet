@@ -30,6 +30,13 @@ build_mudlet() {
         fi
     done
 
+    # DAG jobs use fresh containers. Prepare matching native moc, uic,
+    # and rcc from the same Qt recipe that produced the target SDK.
+    (
+        source "${PACKAGES_DIR}/qt6/build.sh"
+        build_qt6 host-tools
+    ) || die "Unable to prepare native Qt tools"
+
     # Git clone the source + submodules at the release tag.  --depth=1
     # keeps the clone fast; submodule.shallow=true makes each submodule
     # fetch only its pinned commit.  If the source dir already exists
