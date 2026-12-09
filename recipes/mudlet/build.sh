@@ -58,6 +58,11 @@ build_mudlet() {
     cp "${PACKAGES_DIR}/mudlet/patches/TMediaPlaylist.cpp"       src/TMediaPlaylist.cpp
     cp "${PACKAGES_DIR}/mudlet/patches/TLuaInterpreterMedia.cpp" src/TLuaInterpreterMedia.cpp
 
+    local credential_patch="${PACKAGES_DIR}/mudlet/patches/solaris-credential-cipher.patch"
+    if ! patch --batch --reverse --force --dry-run -p1 < "$credential_patch" >/dev/null 2>&1; then
+        patch --batch --forward -p1 < "$credential_patch" || die "mudlet credential patch failed"
+    fi
+
     python3 - <<'PY_EOF' || die "mudlet CMakeLists patch failed"
 import os
 
@@ -365,6 +370,11 @@ patch_file("src/CredentialManager.cpp", [
 patch_file("src/CMakeLists.txt", [
     ("    SecureStringUtils.h\n", "    SecureStringUtils.h\n    QKeychainStub.h\n"),
 ], marker="    QKeychainStub.h\n")
+patch_file("src/CMakeLists.txt", [
+    ("target_link_libraries(\n        ${LIB_MUDLET_TARGET}\n        communi",
+     "find_package(OpenSSL REQUIRED COMPONENTS Crypto)\n\n"
+     "target_link_libraries(\n        ${LIB_MUDLET_TARGET}\n        OpenSSL::Crypto\n        communi"),
+], marker="        OpenSSL::Crypto\n")
 PY_EOF
 
     # translation-stats.json is normally produced by a Lua script run
@@ -395,6 +405,7 @@ PY_EOF
         -DCMAKE_CXX_FLAGS="${COMMON_CFLAGS} ${COMMON_CPPFLAGS} -std=c++20 -fpermissive -Wno-error" \
         -DCMAKE_EXE_LINKER_FLAGS="${COMMON_LDFLAGS} ${COMMON_LIBS} -lssl -lcrypto" \
         -DCMAKE_SHARED_LINKER_FLAGS="${COMMON_LDFLAGS} ${COMMON_LIBS} -lssl -lcrypto" \
+        -DOPENSSL_ROOT_DIR="${SYSROOT}${PREFIX}" \
         -DQt6_DIR="${SYSROOT}${PREFIX}/lib/cmake/Qt6" \
         -DWITH_UPDATER=OFF \
         -DWITH_3DMAPPER=OFF \
