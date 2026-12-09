@@ -51,23 +51,12 @@ build_mudlet() {
     cd "${source_directory}"
     log "  Applying Solaris 7 compatibility patches..."
 
-    # Drop in stub source files over the originals.  This strips out the
-    # Qt modules we don't ship on Solaris 7 (Multimedia / UiTools / Keychain
-    # via qt6keychain) and neuters the subsystems that depend on them:
-    #   - TMedia / TMediaPlaylist          → no MSP/GMCP sound (plan:
-    #                                        SDL_mixer port in follow-up)
-    #   - TLuaInterpreterMedia             → Lua media API no-ops
-    #   - CredentialManager                → plaintext-file credential store,
-    #                                        no OS keychain integration
-    # The stubs live alongside build.sh in patches/ and keep the exported
-    # symbol surface so the rest of mudlet links without change.
+    # Keep the application buildable without Qt Multimedia on Solaris 7.
     cp "${PACKAGES_DIR}/mudlet/patches/TMedia.h"                 src/TMedia.h
     cp "${PACKAGES_DIR}/mudlet/patches/TMedia.cpp"               src/TMedia.cpp
     cp "${PACKAGES_DIR}/mudlet/patches/TMediaPlaylist.h"         src/TMediaPlaylist.h
     cp "${PACKAGES_DIR}/mudlet/patches/TMediaPlaylist.cpp"       src/TMediaPlaylist.cpp
     cp "${PACKAGES_DIR}/mudlet/patches/TLuaInterpreterMedia.cpp" src/TLuaInterpreterMedia.cpp
-    cp "${PACKAGES_DIR}/mudlet/patches/CredentialManager.h"      src/CredentialManager.h
-    cp "${PACKAGES_DIR}/mudlet/patches/CredentialManager.cpp"    src/CredentialManager.cpp
 
     python3 - <<'PY_EOF' || die "mudlet CMakeLists patch failed"
 import os
@@ -140,8 +129,7 @@ patch_file("src/CMakeLists.txt", [
         "if(NOT USE_OWN_QTKEYCHAIN)\n"
         "  # Only use this when we are using a system package and NOT our own local build\n"
         "  find_package(Qt${QT_MAJOR_VERSION}Keychain REQUIRED)\n",
-        "# Solaris 7: qt6keychain omitted.  CredentialManager stub uses\n"
-        "# a plaintext file under ~/.config/mudlet/.\n"
+        "# Solaris 7: use the credential manager file backend.\n"
         "if(FALSE AND NOT USE_OWN_QTKEYCHAIN)\n"
         "  find_package(Qt${QT_MAJOR_VERSION}Keychain REQUIRED)\n",
     ),
@@ -240,11 +228,9 @@ patch_file("src/mudlet.h", [
         "#else\n"
         "#include <qt6keychain/keychain.h>\n"
         "#endif",
-        "// Solaris 7: qtkeychain replaced by QKeychainStub.h (injected\n"
-        "// at the top of mudlet.h via build.sh sed).  Block below is a\n"
-        "// no-op placeholder.",
+        '#include "QKeychainStub.h" // Solaris 7 keychain backend',
     ),
-], marker="Solaris 7: qtkeychain replaced by QKeychainStub.h")
+], marker="// Solaris 7 keychain backend")
 
 # TAstar.h has `using namespace boost;` at file scope which pulls Boost's
 # `template<int> class uint_t` into the global namespace.  Every TU that
@@ -352,21 +338,33 @@ patch_file("src/TMap.cpp", [
     ),
 ], marker="Solaris 7: local using -- TAstar.h no longer does")
 
-# mudlet.cpp connects to QKeychain::ReadPasswordJob::finished.  Our stub
-# Job class doesn't have Q_OBJECT (by design -- AUTOMOC doesn't pick up
-# the injected QKeychainStub.h header, so staticMetaObject/qt_metacall
-# would be undefined at link).  That means the pointer-to-member
-# `&QKeychain::ReadPasswordJob::finished` isn't a registered signal and
-# Qt's connect() static_asserts "No Q_OBJECT in the class with the
-# signal".  Comment out the connect call; on Solaris 7 the legacy
-# keychain migration path is a no-op anyway.
-patch_file("src/mudlet.cpp", [
+# Keep upstream credential handling and report the absent desktop keychain.
+patch_file("src/CredentialManager.cpp", [
     (
-        "        connect(job, &QKeychain::ReadPasswordJob::finished, this, &mudlet::slot_passwordMigratedToPortableStorage);\n",
-        "        // Solaris 7: QKeychain stub is non-Q_OBJECT; connect skipped.\n"
-        "        // connect(job, &QKeychain::ReadPasswordJob::finished, this, &mudlet::slot_passwordMigratedToPortableStorage);\n",
+        '#if defined(INCLUDE_OWN_QT6_KEYCHAIN)\n'
+        '#include "../3rdparty/qtkeychain/keychain.h"\n'
+        '#else\n'
+        '#include <qt6keychain/keychain.h>\n'
+        '#endif',
+        '#include "QKeychainStub.h"',
     ),
-], marker="Solaris 7: QKeychain stub is non-Q_OBJECT; connect skipped")
+    (
+        '    // Otherwise, prefer keychain for better security\n'
+        '    qDebug() << "CredentialManager: Using keychain storage";\n'
+        '    return true;',
+        '    // Solaris 7 has no desktop keychain.\n'
+        '    return false;',
+    ),
+    (
+        '            testJob->error() == QKeychain::OtherError)',
+        '            testJob->error() == QKeychain::NoBackendAvailable ||\n'
+        '            testJob->error() == QKeychain::OtherError)',
+    ),
+], marker="// Solaris 7 has no desktop keychain.")
+
+patch_file("src/CMakeLists.txt", [
+    ("    SecureStringUtils.h\n", "    SecureStringUtils.h\n    QKeychainStub.h\n"),
+], marker="    QKeychainStub.h\n")
 PY_EOF
 
     # translation-stats.json is normally produced by a Lua script run
@@ -378,23 +376,7 @@ PY_EOF
     : > "${source_directory}/translations/translated/translation-stats.json"
     echo '{}' > "${source_directory}/translations/translated/translation-stats.json"
 
-    # Mudlet's src/mudlet.cpp imports QKeychain headers and uses
-    # QKeychain::Job / ReadPasswordJob / DeletePasswordJob for password
-    # migration.  Our stub replaces CredentialManager but the mudlet.cpp
-    # references still pull QKeychain.  Provide a local QKeychain namespace
-    # with minimal empty stub types so compilation succeeds; the migration
-    # slot handlers become no-ops at runtime.
     cp "${PACKAGES_DIR}/mudlet/patches/QKeychainStub.h" src/QKeychainStub.h
-    # Insert '#include "QKeychainStub.h"' at the top of mudlet.cpp + mudlet.h
-    # so the QKeychain:: types resolve to our empty stubs.  Match the exact
-    # include line -- the python patch above leaves a "QKeychainStub.h
-    # (injected at the top)" COMMENT in mudlet.h that a loose grep would
-    # confuse for an existing include.
-    for f in src/mudlet.cpp src/mudlet.h; do
-        if ! grep -q '^#include "QKeychainStub.h"' "$f"; then
-            sed -i '1i #include "QKeychainStub.h"' "$f"
-        fi
-    done
 
     mkdir -p "${build_directory}"
     cd "${build_directory}"
